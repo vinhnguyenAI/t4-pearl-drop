@@ -4,7 +4,7 @@ import { TOPPINGS, toppings } from '../js/rules.js';
 const $ = (id) => document.getElementById(id);
 const KEY = 'pearl-drop-staff';
 const solo = !API_URL && !new URLSearchParams(location.search).get('api'); // no server: this phone keeps the list, so there is nothing to sign in to
-if (solo) { document.querySelectorAll('[data-online]').forEach((e) => { e.hidden = true; }); $('soloNote').hidden = false; $('logTitle').textContent = 'Redeemed codes'; $('codeLabel').textContent = 'Or type the 8 characters after T4'; }
+if (solo) { document.querySelectorAll('[data-online]').forEach((e) => { e.hidden = true; }); $('soloNote').hidden = false; $('logTitle').textContent = 'Scanned codes'; $('codeLabel').textContent = 'Or type the 8 characters after T4'; }
 let key = null; try { key = localStorage.getItem(KEY); } catch { /* sign in each time */ }
 const uk = (o) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', ...o });
 const date = (t) => uk({ day: 'numeric', month: 'short' }).format(t);
@@ -73,21 +73,41 @@ async function check(code) {
 }
 function render(r, code) {
   if (r.state === 'used') { answer('used', 'Already used', [`${when(r.used)}${r.topping ? `. ${what(r.topping)}` : ''}`, 'This code has been redeemed, so nothing free this time.'], r.code).append(next()); return; }
+  if (r.state === 'new') { first(r); return; }
+  if (r.state === 'wait') { answer('peak', 'Not until tomorrow', [`They bought their first drink today at ${time(r.started)}. The free ${r.count > 1 ? 'toppings start' : 'topping starts'} with another drink from tomorrow, until ${date(r.expires)}.`], r.code).append(next()); return; }
   if (r.state === 'expired') { answer('expired', 'Expired', [`It ran out on ${date(r.expires)}.`], r.code).append(next()); return; }
   if (r.state === 'valid' || r.state === 'peak') { offer(r); return; }
   answer('unknown', 'Not a real code', ['Check the characters and try again.'], r.code || code).append(next('Try another code'));
 }
+function first(r) {
+  const a = answer('first', 'First drink', [`Say: "You'll get your ${toppings(r.count).replace(/^1 /, '')} on your second drink."`, 'They pay for this drink in full today.'], r.code), go = el('button', 'Drink paid. Start reward', 'do');
+  go.onclick = async () => {
+    go.disabled = true; let d; try { d = await ask({ do: 'start', code: r.code }); } catch (e) { if (e.message !== 'signed-out') offline(r.code); return; }
+    if (d.error === 'not-saved') { notSaved(r.code); return; }
+    if (d.state !== 'started') { render(d, r.code); return; }
+    navigator.vibrate?.(60); answer('redeemed', 'Reward started', [`Say: "Come back from tomorrow, by ${date(d.expires)}, and get ${toppings(d.count).replace(/^1 /, 'your ')} with ${d.count > 1 ? 'a large' : 'your second'} drink."`], d.code).append(next());
+  };
+  const had = el('button', 'Earlier receipt shown', 'next');
+  had.onclick = async () => { let d; try { d = await ask({ do: 'start', code: r.code, receipt: true }); } catch (e) { if (e.message !== 'signed-out') offline(r.code); return; } if (d.error === 'not-saved') notSaved(r.code); else check(r.code); };
+  a.append(go, had, next('Cancel'));
+}
+const notSaved = (code) => answer('offline', 'Not saved', ['This phone is blocking storage. Turn off private browsing, then scan again.'], code).append(next());
 function offer(r) {
-  const max = r.count || 1, peak = r.state === 'peak', drink = r.kind === 'drink', won = `Won ${r.dayOnly ? date(r.won) : when(r.won)}`;
-  const a = answer(r.state, peak ? 'Not at this time' : drink ? 'Valid' : `Valid: ${max} topping${max > 1 ? 's' : ''}`, [peak ? `${drink ? 'Free drink' : toppings(max)}. Rewards work from 12 to 2pm and after 4pm.` : drink ? 'One free drink' : `${toppings(max)}, with any drink they buy`, won], r.code);
-  const verb = peak ? 'Redeem anyway' : 'Redeem', go = el('button', drink ? verb : max > 1 ? `Choose up to ${max}` : 'Choose their topping', 'do'); let picks = []; go.disabled = !drink;
-  if (!drink) { const t = el('div', null, 'tops'); for (const [k, name] of Object.entries(TOPPINGS)) { const b = el('button'); b.type = 'button'; b.setAttribute('aria-pressed', 'false'); b.dataset.k = k; b.append(el('i', null, `it ${k}`), el('span', name)); b.onclick = () => { if (picks.length < max) picks.push(k); else if (max === 1) picks = [k]; else if (picks.includes(k)) picks.splice(picks.lastIndexOf(k), 1); paint(); }; t.append(b); }
+  let max = r.count || 1; const all = max, peak = r.state === 'peak', drink = r.kind === 'drink', won = r.started ? (r.receipt ? 'Earlier receipt shown' : `First drink bought ${date(r.started)}`) : `Won ${when(r.won)}`;
+  const a = answer(r.state, peak ? 'Not at this time' : drink ? 'Valid' : `Valid: ${max} topping${max > 1 ? 's' : ''}`, [peak ? `${drink ? 'Free drink' : toppings(max)}. Rewards work from 12 to 2pm and after 4pm.` : drink ? 'One free drink' : 'Free on the drink they are paying for now', won], r.code);
+  const verb = peak ? 'Drink paid. Redeem anyway' : 'Drink paid. Redeem', go = el('button', drink ? verb : max > 1 ? `Choose up to ${max}` : 'Choose their topping', 'do'); let picks = []; go.disabled = !drink;
+  if (!drink) {
+    const t = el('div', null, 'tops');
+    if (all > 1) { // more than one topping needs a large drink
+      const s = el('div', null, 'size'); for (const [name, n] of [['Regular: 1', 1], [`Large: ${all}`, all]]) { const b = el('button', name); b.type = 'button'; b.setAttribute('aria-pressed', String(n === all)); b.onclick = () => { max = n; picks = picks.slice(0, n); for (const x of s.children) x.setAttribute('aria-pressed', String(x === b)); paint(); }; s.append(b); } a.append(s);
+    }
+    for (const [k, name] of Object.entries(TOPPINGS)) { const b = el('button'); b.type = 'button'; b.setAttribute('aria-pressed', 'false'); b.dataset.k = k; b.append(el('i', null, `it ${k}`), el('span', name)); b.onclick = () => { if (picks.length < max) picks.push(k); else if (max === 1) picks = [k]; else if (picks.includes(k)) picks.splice(picks.lastIndexOf(k), 1); paint(); }; t.append(b); }
     const paint = () => { for (const b of t.children) { const c = picks.filter((k) => k === b.dataset.k).length; b.setAttribute('aria-pressed', String(c > 0)); b.lastChild.textContent = `${TOPPINGS[b.dataset.k]}${c > 1 ? ` ×${c}` : ''}`; } go.disabled = !picks.length; go.textContent = !picks.length ? `Choose up to ${max}` : max === 1 ? verb : `${verb} ${picks.length} of ${max}`; };
     a.append(t); }
   go.onclick = async () => {
     go.disabled = true; go.textContent = 'Redeeming';
     let d; try { d = await ask({ do: 'redeem', code: r.code, toppings: picks, anyway: peak }); } catch (e) { if (e.message !== 'signed-out') offline(r.code); return; }
-    if (d.error === 'not-saved') { answer('offline', 'Not saved', ['This phone is blocking storage. Turn off private browsing, then scan again.'], r.code).append(next()); return; }
+    if (d.error === 'not-saved') { notSaved(r.code); return; }
     if (d.state !== 'redeemed') { render(d, r.code); return; }
     navigator.vibrate?.([40, 40, 90]);
     answer('redeemed', 'Redeemed', [drink ? 'Give them one free drink.' : `Add free: ${what(d.topping).toLowerCase()}.`, `${when(d.used)}. This code can't be used again.`], d.code).append(next());
@@ -105,13 +125,14 @@ async function results() {
   const share = (f) => (plays ? `${sum(f)} (${Math.round((sum(f) / plays) * 100)}%)` : '0');
   const used = r.rows.filter((x) => x.used > since), by = {}; for (const x of used) for (const k of x.topping.split(',')) by[k] = (by[k] || 0) + 1;
   const early = used.filter((x) => Number(uk({ hour: '2-digit', hourCycle: 'h23' }).format(x.used)) < 14).length;
-  const pairs = [...(solo ? [] : [['Rounds played', plays], ['Reached Medium', share('medium')], ['Reached Hard', share('hard')], ['Reached Legendary', share('legendary')], ['Codes won', sum('codes')]]), ['Came back and redeemed', used.length], ['Redeemed before 2pm', early], ['Redeemed after 2pm', used.length - early], ...Object.entries(by).map(([k, v]) => [`${what(k)} given`, v])];
+  const began = r.rows.filter((x) => x.started > since).length;
+  const pairs = [...(solo ? [['First drinks bought', began]] : [['Rounds played', plays], ['Reached Medium', share('medium')], ['Reached Hard', share('hard')], ['Reached Legendary', share('legendary')], ['Codes won', sum('codes')]]), ['Came back and redeemed', used.length], ['Redeemed before 2pm', early], ['Redeemed after 2pm', used.length - early], ...Object.entries(by).map(([k, v]) => [`${what(k)} given`, v])];
   $('sums').replaceChildren(...pairs.flatMap(([k, v]) => [el('dt', k), el('dd', String(v))]));
   for (const k of ['medium', 'hard', 'legendary']) $('goals').elements[k].value = r.targets[k];
   $('rows').replaceChildren(...table(r).slice(0, 100).map((c) => { const tr = el('tr'); c.forEach((v) => tr.append(el('td', v))); return tr; }));
 }
-const table = (r) => r.rows.map((x) => [x.code, x.dayOnly ? date(x.won) : when(x.won), date(x.expires), x.used ? (x.early ? 'Used, outside hours' : 'Used') : x.expires < r.now ? 'Expired' : 'Unused', x.used ? when(x.used) : '', x.used ? what(x.topping) : '']);
-$('csv').onclick = () => { if (!latest) return; const lines = [['Code', 'Won', 'Expires', 'Status', 'Redeemed', 'Topping'], ...table(latest)].map((l) => l.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')); const a = el('a'); a.href = URL.createObjectURL(new Blob([`\ufeff${lines.join('\r\n')}`], { type: 'text/csv' })); a.download = `pearl-drop-log-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+const table = (r) => r.rows.map((x) => [x.code, x.dayOnly ? date(x.won) : when(x.won), x.receipt ? 'Receipt shown' : x.started ? when(x.started) : '', x.used ? (x.early ? 'Used, outside hours' : 'Used') : x.expires < r.now ? 'Expired' : x.started ? 'Started' : 'Unused', x.used ? when(x.used) : '', x.used ? what(x.topping) : '']);
+$('csv').onclick = () => { if (!latest) return; const lines = [['Code', 'Won', 'First drink', 'Status', 'Redeemed', 'Topping'], ...table(latest)].map((l) => l.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')); const a = el('a'); a.href = URL.createObjectURL(new Blob([`\ufeff${lines.join('\r\n')}`], { type: 'text/csv' })); a.download = `pearl-drop-log-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
 $('goals').onsubmit = async (e) => { e.preventDefault(); const f = $('goals').elements, targets = Object.fromEntries(['medium', 'hard', 'legendary'].map((k) => [k, Number(f[k].value.replace(/[^\d]/g, ''))])); try { const r = await ask({ do: 'targets', targets }); $('goalNote').textContent = r.ok ? 'Saved. New rounds use these targets.' : 'Each target must be higher than the one before.'; } catch { $('goalNote').textContent = 'No connection, so nothing was saved.'; } };
 $('tabRedeem').onclick = () => { show('redeem'); reset(); }; $('tabResults').onclick = results; $('out').onclick = () => signOut();
 

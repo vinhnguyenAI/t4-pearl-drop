@@ -12,7 +12,7 @@ const COUNTDOWN = 3.25; // the song's "Camden boba" lands on Go
 
 const device = saved('device') || save('device', Array.from(crypto.getRandomValues(new Uint8Array(18)), (b) => (b % 36).toString(36)).join(''));
 if (!validNick(saved('nick'))) save('nick', [pick(NICK_A), pick(NICK_B)]);
-let targets = saved('targets', DEFAULT_TARGETS), ticket = null, board = null, legends = [], reward = saved('reward'), prize = saved('prize');
+let targets = saved('targets', DEFAULT_TARGETS), ticket = null, board = null, legends = [], reward = saved('reward'), older = [], prize = saved('prize');
 let hello = null, live = null, passed = null, solo = false;
 
 const game = createGame($('play'), { onScore, onStreak: (m) => m > 2 && cheer(`${m} times points`), onEnd: finish });
@@ -24,7 +24,8 @@ function view(name) {
   if (name === 'home') { game.demo(); const has = current(); $('showReward').hidden = !has; $('showReward').textContent = has && has.kind === 'drink' ? 'My free drink' : 'My reward'; }
 }
 const alive = (r) => r && r.expires > Date.now();
-const current = () => (alive(prize) && !prize.used ? prize : alive(reward) ? reward : null);
+const current = () => (alive(prize) && !prize.used ? prize : alive(reward) ? reward : older[0] || null);
+const slips = () => { const c = current(); return [c, ...older.filter((r) => r !== c)].filter(Boolean).map((r) => slip(r)); };
 
 function take(r) {
   solo = !!r.solo; document.querySelectorAll('[data-online]').forEach((e) => { e.hidden = solo; });
@@ -33,6 +34,7 @@ function take(r) {
   if (r.board) board = r.board;
   if (r.legends) legends = r.legends;
   if ('reward' in r) reward = save('reward', r.reward);
+  if (r.older) older = r.older;
   if ('prize' in r) prize = save('prize', r.prize);
 }
 function connect() {
@@ -97,7 +99,7 @@ async function finish({ state, caught }) {
   send(msg, state.score, tier);
 }
 function words(score, tier) {
-  $('verdict').textContent = tier === 'legendary' ? 'Legendary! 3 free toppings' : tier ? `You won ${toppings(PRIZE[tier])}` : score >= targets.medium * 0.7 ? 'So close' : 'Good warm-up';
+  $('verdict').textContent = tier === 'legendary' ? 'Legendary!' : tier ? `You won ${toppings(PRIZE[tier])}` : score >= targets.medium * 0.7 ? 'So close' : 'Good warm-up';
   $('say').textContent = tier ? '' : `${n(targets.medium - score)} more wins you a free topping. Catch 8 in a row to double your points.`;
   if (!tier) ladder(score);
 }
@@ -125,7 +127,7 @@ async function send(msg, score, tier) {
   if (!r.tier) return;
   words(r.score, r.tier);
   const more = r.tier !== 'legendary' && !(r.reward?.used) ? ` ${goalText(r.reward?.count > 1 ? 'hard' : 'medium')} if you want more.` : '';
-  if (r.fresh) { $('say').textContent = `${r.upgraded ? 'Your reward just went up. Use this new code.' : 'Yours for your next order.'}${more}${place}`; sound.sfx.print(); }
+  if (r.fresh) { $('say').textContent = `${r.upgraded ? 'Your reward just went up. Use this new code.' : 'Show this when you pay for a drink.'}${more}${place}`; sound.sfx.print(); }
   else if (r.reward?.used) $('say').textContent = `You've used this week's reward. You can win another after ${day(r.reward.expires)}.${place}`;
   else if (r.reward) $('say').textContent = `You already have ${toppings(r.reward.count || 1)} this week.${r.reward.count > 2 ? '' : more}${place}`;
   else $('say').textContent = `Today's toppings have all been won. Try again tomorrow.${place}`;
@@ -145,7 +147,7 @@ const openBoard = () => { drawBoard(); $('boardBox').showModal(); connect(); };
 $('openBoard').onclick = $('board2').onclick = openBoard;
 $('openRules').onclick = () => { [['r1', 'medium'], ['r2', 'hard'], ['r3', 'legendary']].forEach(([i, k]) => { $(i).textContent = n(targets[k]); }); $('rulesBox').showModal(); };
 $('shuffle').onclick = () => { save('nick', [pick(NICK_A), pick(NICK_B)]); showNick(); };
-$('showReward').onclick = async () => { const r = current(); $('slip2').replaceChildren(slip(r)); $('rewardBox').showModal(); if (await connect()) { const c = current(); if (c) $('slip2').replaceChildren(slip(c)); } };
+$('showReward').onclick = async () => { $('slip2').replaceChildren(...slips()); $('rewardBox').showModal(); if (await connect()) $('slip2').replaceChildren(...slips()); };
 document.querySelectorAll('dialog').forEach((d) => d.addEventListener('click', (e) => { if (e.target === d) d.close(); }));
 $('start').onclick = $('again').onclick = start; $('home2').onclick = () => view('home');
 const label = () => { $('sound').textContent = sound.on ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', sound.on); };

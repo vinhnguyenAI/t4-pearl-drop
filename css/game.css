@@ -86,6 +86,9 @@ h1 { font-size: clamp(28px, min(9vw, 5.4vh), 42px); line-height: 1.1; margin-top
 .tries { width: min(82vw, 330px); margin: 0 auto; text-align: left; } 
 .tries li { display: flex; justify-content: space-between; gap: 14px; padding: 9px 0; border-bottom: 1px solid #fff6e033; font-weight: 600; } .tries b { font-variant-numeric: tabular-nums; } .tries .hit { color: var(--bulb); }
 
+.steps { counter-reset: s; text-align: left; display: grid; gap: 6px; font-size: 14.5px; line-height: 1.32; } .steps li { counter-increment: s; position: relative; padding-left: 28px; } .steps li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 20px; height: 20px; border-radius: 50%; background: #10292c; color: #fff; font: 800 12.5px/20px var(--sans); text-align: center; }
+#slip2 .slip + .slip { margin-top: 14px; }
+
 /* Sheets */
 dialog { margin: auto auto 0; width: min(100%, 480px); max-width: none; max-height: 88dvh; overflow-y: auto; border: 0; border-radius: 18px 18px 0 0; background: var(--paper); color: var(--ink); padding: 24px 22px max(20px, env(safe-area-inset-bottom)); }
 dialog::backdrop { background: #02242ab3; }
