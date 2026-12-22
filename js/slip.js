@@ -21,7 +21,7 @@ export function slip(reward, print = false) {
   else {
     const steps = el('ol', 'steps'), many = reward.count > 1;
     steps.append(el('li', '', Date.now() > reward.expires ? 'You bought a drink and staff started your reward.' : `Buy a drink by ${day(reward.expires)} and show this at the counter to start your reward.`),
-      el('li', '', `Get your free topping${many ? 's' : ''} on your second drink. Come back from the next day, within 7 days, ${OFFPEAK}.${many ? ' More than 1 topping needs a large.' : ''}`));
+      el('li', '', `Get your free topping${many ? 's' : ''} on your second drink, within 7 days, ${OFFPEAK}.${many ? ' More than 1 topping needs a large.' : ''}`));
     box.append(steps);
   }
   if (reward.used) box.append(el('p', 'stamp', `Used ${day(reward.used)}, ${clockTime(reward.used)}`));

@@ -9,6 +9,7 @@ let key = null; try { key = localStorage.getItem(KEY); } catch { /* sign in each
 const uk = (o) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', ...o });
 const date = (t) => uk({ day: 'numeric', month: 'short' }).format(t);
 const time = (t) => uk({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(t);
+const londonDay = (t) => uk({ dateStyle: 'short' }).format(t);
 const when = (t) => `${date(t)}, ${time(t)}`;
 const el = (tag, text, cls) => { const n = document.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; };
 const what = (k) => { if (k === 'drink') return 'Free drink'; const n = {}; for (const x of String(k).split(',')) n[x] = (n[x] || 0) + 1; return Object.entries(n).map(([x, c]) => (TOPPINGS[x] ? `${TOPPINGS[x]}${c > 1 ? ` ×${c}` : ''}` : '')).filter(Boolean).join(', '); };
@@ -74,7 +75,6 @@ async function check(code) {
 function render(r, code) {
   if (r.state === 'used') { answer('used', 'Already used', [`${when(r.used)}${r.topping ? `. ${what(r.topping)}` : ''}`, 'This code has been redeemed, so nothing free this time.'], r.code).append(next()); return; }
   if (r.state === 'new') { first(r); return; }
-  if (r.state === 'wait') { answer('peak', 'Not until tomorrow', [`They bought their first drink today at ${time(r.started)}. The free ${r.count > 1 ? 'toppings start' : 'topping starts'} with another drink from tomorrow, until ${date(r.expires)}.`], r.code).append(next()); return; }
   if (r.state === 'expired') { answer('expired', 'Expired', [`It ran out on ${date(r.expires)}.`], r.code).append(next()); return; }
   if (r.state === 'valid' || r.state === 'peak') { offer(r); return; }
   answer('unknown', 'Not a real code', ['Check the characters and try again.'], r.code || code).append(next('Try another code'));
@@ -85,16 +85,16 @@ function first(r) {
     go.disabled = true; let d; try { d = await ask({ do: 'start', code: r.code }); } catch (e) { if (e.message !== 'signed-out') offline(r.code); return; }
     if (d.error === 'not-saved') { notSaved(r.code); return; }
     if (d.state !== 'started') { render(d, r.code); return; }
-    navigator.vibrate?.(60); answer('redeemed', 'Reward started', [`Say: "Come back from tomorrow, by ${date(d.expires)}, and get ${toppings(d.count).replace(/^1 /, 'your ')} with ${d.count > 1 ? 'a large' : 'your second'} drink."`], d.code).append(next());
+    navigator.vibrate?.(60); answer('redeemed', 'Reward started', [`Say: "You get ${toppings(d.count).replace(/^1 /, 'your ')} on your second drink${d.count > 1 ? ', if it’s a large' : ''}. Use ${d.count > 1 ? 'them' : 'it'} by ${date(d.expires)}."`], d.code).append(next());
   };
-  const had = el('button', 'Earlier receipt shown', 'next');
+  const had = el('button', 'Already had one? Receipt shown', 'next');
   had.onclick = async () => { let d; try { d = await ask({ do: 'start', code: r.code, receipt: true }); } catch (e) { if (e.message !== 'signed-out') offline(r.code); return; } if (d.error === 'not-saved') notSaved(r.code); else check(r.code); };
   a.append(go, had, next('Cancel'));
 }
 const notSaved = (code) => answer('offline', 'Not saved', ['This phone is blocking storage. Turn off private browsing, then scan again.'], code).append(next());
 function offer(r) {
-  let max = r.count || 1; const all = max, peak = r.state === 'peak', drink = r.kind === 'drink', won = r.started ? (r.receipt ? 'Earlier receipt shown' : `First drink bought ${date(r.started)}`) : `Won ${when(r.won)}`;
-  const a = answer(r.state, peak ? 'Not at this time' : drink ? 'Valid' : `Valid: ${max} topping${max > 1 ? 's' : ''}`, [peak ? `${drink ? 'Free drink' : toppings(max)}. Rewards work from 12 to 2pm and after 4pm.` : drink ? 'One free drink' : 'Free on the drink they are paying for now', won], r.code);
+  let max = r.count || 1; const all = max, peak = r.state === 'peak', drink = r.kind === 'drink', won = r.started ? (r.receipt ? 'Receipt shown for their first drink' : `First drink bought ${londonDay(r.started) === londonDay(r.now) ? `today at ${time(r.started)}` : date(r.started)}`) : `Won ${when(r.won)}`;
+  const a = answer(r.state, peak ? 'Not at this time' : drink ? 'Valid' : `Valid: ${max} topping${max > 1 ? 's' : ''}`, [peak ? `${drink ? 'Free drink' : toppings(max)}. Rewards work from 12 to 2pm and after 4pm.` : drink ? 'One free drink' : 'Free on their second drink. It must be a separate drink they pay for now.', won], r.code);
   const verb = peak ? 'Drink paid. Redeem anyway' : 'Drink paid. Redeem', go = el('button', drink ? verb : max > 1 ? `Choose up to ${max}` : 'Choose their topping', 'do'); let picks = []; go.disabled = !drink;
   if (!drink) {
     const t = el('div', null, 'tops');

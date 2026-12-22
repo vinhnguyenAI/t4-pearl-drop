@@ -44,7 +44,6 @@ export function makePocket({ store, now = Date.now, random = Math.random }) {
     if (u.t) return { ...base, state: 'used' };
     if (!u.s) return { ...base, state: c.age > LIFE ? 'expired' : 'new' };
     base.expires = lastMoment(from + LIFE);
-    if (today <= from) return { ...base, state: 'wait' };
     if (today > from + LIFE) return { ...base, state: 'expired' };
     return { ...base, state: isOffPeak(london(now()).hour) ? 'valid' : 'peak' };
   }
@@ -68,9 +67,9 @@ export function makePocket({ store, now = Date.now, random = Math.random }) {
       return { ok: true, solo: true, score: r.score, best: r.best, tier, targets: DEFAULT_TARGETS, fresh, upgraded: fresh && !!old, reward: reward(), older: older(), rank: null, board: [], ticket: ticket() };
     },
     check: ({ code }) => check(code),
-    start({ code, receipt }) { // a receipt from an earlier day counts as the first drink
+    start({ code, receipt }) { // a receipt for a drink they already have counts as the first drink
       const c = check(code); if (c.state !== 'new') return c;
-      if (!keep(c, receipt === true ? { s: now() - DAY, r: 1 } : { s: now() })) return { ok: false, error: 'not-saved' };
+      if (!keep(c, receipt === true ? { s: now(), r: 1 } : { s: now() })) return { ok: false, error: 'not-saved' };
       return { ...check(code), state: 'started' };
     },
     redeem({ code, toppings, anyway }) {
