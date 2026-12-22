@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>T4 Camden staff | Pearl Drop rewards</title>
+<meta name="theme-color" content="#043a42">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="T4 Rewards">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="../assets/icon.png"><link rel="apple-touch-icon" href="../assets/icon.png">
+<link rel="stylesheet" href="staff.css">
+</head>
+<body>
+<header><img src="../assets/badge.webp" alt="" width="44" height="44"><h1>Rewards</h1>
+  <nav id="tabs" hidden><button type="button" id="tabRedeem" aria-current="page">Redeem</button><button type="button" id="tabResults">Results</button></nav></header>
+<main>
+  <form id="login" hidden>
+    <h2>Staff sign in</h2>
+    <label for="pin">Shop PIN</label>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="8" required>
+    <button class="big">Sign in</button>
+    <p class="note" id="loginNote" role="alert"></p>
+  </form>
+
+  <section id="redeem" hidden>
+    <div id="ask">
+      <button class="big scan" id="scan" type="button">Scan customer's code</button>
+      <div id="camera" hidden><video id="video" playsinline muted></video><span class="frame"></span><button type="button" id="stop">Close camera</button></div>
+      <form id="typed"><label for="code" id="codeLabel">Or type the last 4 characters</label>
+        <div class="row"><span>T4-</span><input id="code" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="14"><button>Check</button></div></form>
+      <p class="note" id="askNote" role="alert"></p>
+    </div>
+    <div id="answer" role="status" aria-live="assertive" hidden></div>
+  </section>
+
+  <section id="results" hidden>
+    <h2>Last 7 days</h2>
+    <dl id="sums"></dl>
+    <div data-online><h2>Score targets</h2>
+    <p>Aim for about 7 in 10 rounds reaching Medium. If fewer do, lower it.</p>
+    <form id="goals"><label>Medium<input name="medium" inputmode="numeric" required></label><label>Hard<input name="hard" inputmode="numeric" required></label><label>Legendary<input name="legendary" inputmode="numeric" required></label><button>Save targets</button></form>
+    <p class="note" id="goalNote" role="status"></p></div>
+    <h2 id="logTitle">Every code</h2>
+    <p id="soloNote" hidden>These are the codes redeemed on this phone. Always use the same shop phone, because it is the one that remembers which codes are used.</p>
+    <button type="button" class="quiet" id="csv">Download the log</button>
+    <div class="scroll"><table><thead><tr><th>Code</th><th>Won</th><th>Expires</th><th>Status</th><th>Redeemed</th><th>Topping</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <button type="button" class="quiet" id="out" data-online>Sign out of this phone</button>
+  </section>
+</main>
+<script type="module" src="staff.js"></script>
+</body>
+</html>

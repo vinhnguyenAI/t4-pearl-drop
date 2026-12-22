@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pearl Drop | T4 Camden</title>
+<meta name="description" content="Catch the pearls. Win a free topping at T4 Camden, 1A Parkway.">
+<meta name="theme-color" content="#046a72">
+<meta property="og:title" content="Pearl Drop | T4 Camden">
+<meta property="og:description" content="Catch the pearls. Win a free topping.">
+<meta property="og:image" content="https://vinhnguyenai.github.io/t4-pearl-drop/assets/icon.png">
+<link rel="icon" href="assets/icon.png">
+<link rel="apple-touch-icon" href="assets/icon.png">
+<link rel="preload" href="fonts/young-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+<main class="stage" id="stage" data-view="home">
+  <img class="camden" src="assets/camden.webp" alt="" draggable="false">
+  <img class="camden counter" src="assets/camden.webp" alt="" draggable="false">
+  <canvas id="play" aria-label="Slide the cup left and right to catch pearls"></canvas>
+
+  <section class="home" id="home">
+    <img class="badge" src="assets/badge.webp" alt="T4 Camden" width="520" height="520">
+    <h1>Catch the pearls.<br>Win a free topping.</h1>
+    <div class="actions">
+      <div class="pair">
+        <button class="go" id="start" type="button">Play</button>
+        <button class="plain" id="showReward" type="button" hidden>My reward</button>
+      </div>
+      <div class="links">
+        <button type="button" id="openBoard" data-online hidden>Leaderboard</button>
+        <button type="button" id="openRules">Prize rules</button>
+        <button type="button" id="sound" aria-pressed="true">Sound on</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="ready" id="ready" hidden>
+    <div class="label order">
+      <p class="who">For <b data-nick></b></p>
+      <h2 id="drink"></h2>
+      <p class="note" id="note"></p>
+      <div class="picks">
+        <div><p>Catch</p><ul id="catch"></ul></div>
+        <div><p>Dodge</p><ul><li><i class="it chicken"></i>Chicken</li><li><i class="it chilli"></i>Chilli</li></ul></div>
+      </div>
+      <p class="small">Later on, dodge toppings that aren't on this order.</p>
+    </div>
+  </section>
+
+  <section class="hud" id="hud" hidden>
+    <div><output id="score">0</output><p id="goal"></p></div>
+    <div class="want"><span>Catch</span><span id="want"></span></div>
+  </section>
+  <p class="count" id="count" aria-live="assertive"></p>
+  <p class="cheer" id="cheer" role="status"></p>
+  <button class="paused" id="paused" type="button" hidden>Paused. Tap to carry on.</button>
+
+  <section class="result" id="result" hidden>
+    <h2 id="verdict"></h2>
+    <p class="final"><output id="final">0</output> points</p>
+    <p id="best"></p>
+    <p class="say" id="say"></p>
+    <div id="slip"></div>
+    <div class="actions">
+      <button class="go" id="again" type="button">Play again</button>
+      <div class="links">
+        <button type="button" id="share">Challenge a friend</button>
+        <button type="button" id="board2" data-online hidden>Leaderboard</button>
+        <button type="button" id="home2">Home</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="boardBox" aria-labelledby="boardTitle">
+  <h2 id="boardTitle" tabindex="-1" autofocus>This week's top scores</h2>
+  <p>Highest score by Sunday midnight wins a free drink. Reach <b id="hardAt"></b> to get on the board.</p>
+  <ol id="board"></ol>
+  <h3>Wall of fame</h3>
+  <p id="fameNote"></p>
+  <ul id="fame"></ul>
+  <p class="nick">You're playing as <b data-nick></b> <button type="button" id="shuffle">Change name</button></p>
+  <form method="dialog"><button class="plain">Close</button></form>
+</dialog>
+
+<dialog id="rewardBox" aria-label="Your reward">
+  <div id="slip2"></div>
+  <form method="dialog"><button class="plain">Close</button></form>
+</dialog>
+
+<dialog id="rulesBox" aria-labelledby="rulesTitle">
+  <h2 id="rulesTitle" tabindex="-1" autofocus>Prize rules</h2>
+  <ul class="rules">
+    <li>Playing is free. Reach the Medium score to win one free extra topping.</li>
+    <li>Use it when you buy any drink at T4 Camden, 1A Parkway, NW1 7PG, from 12 to 2pm or after 4pm, within 7 days.</li>
+    <li>Choose black pearls, grass jelly, pudding or green tea jelly, if available. One free topping per drink.</li>
+    <li>Each code works once. One topping reward per phone per week.</li>
+    <li>Redeem at the counter. Not valid on the kiosk or delivery apps, and it can't be swapped for money off.</li>
+    <li data-online hidden>The highest score each week (Monday to Sunday) wins one free drink. Open the game on the same phone the following week to get the code. It has the same hours and lasts 7 days.</li>
+    <li data-online hidden>If scores tie, the earlier one wins. We may remove scores that weren't played fairly.</li>
+    <li>Ask our team about allergens before you choose a topping.</li>
+  </ul>
+  <h3>Your privacy</h3>
+  <p>We don't ask for your name, number or email. The game saves a random ID, your nickname and your reward on this phone.<span data-online hidden> It sends the ID, nickname and scores to our online log so each code works only once. Codes are deleted after 90 days.</span></p>
+  <p>Run by T4 Camden, 1A Parkway, London NW1 7PG.</p>
+  <form method="dialog"><button class="plain">Close</button></form>
+</dialog>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

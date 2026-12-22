@@ -1,0 +1,1 @@
+{ "name": "T4 Camden Rewards", "short_name": "T4 Rewards", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#043a42", "theme_color": "#043a42", "icons": [{ "src": "../assets/icon.png", "sizes": "512x512", "type": "image/png" }] }
