@@ -1,6 +1,7 @@
 // Rewards without a server. The winning phone makes a code that carries its own date and
 // check digits. The shop phone checks those and remembers each code's two visits:
-// a first paid drink starts the reward, and a later paid drink gets the toppings.
+// a first paid drink on the day they won starts the reward, and a second paid drink
+// gets the toppings. The whole reward ends 7 days after the win.
 import { scoreRound, tierFor, isOffPeak, goodPicks, DEFAULT_TARGETS, PRIZE } from './rules.js';
 
 const ABC = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -34,17 +35,14 @@ export function makePocket({ store, now = Date.now, random = Math.random }) {
   const put = (k, v) => store.setItem(`pearl-shop:${k}`, JSON.stringify(v));
   const ticket = () => `${now()}.${Math.floor(random() * 2 ** 32)}.solo`;
   const reward = () => { const r = get('reward', null); return r && now() <= r.expires ? r : null; };
-  // An older reward may already have been started at the shop, so keep showing it for its second week.
-  const older = () => [get('earlier', null), get('reward', null)].filter((r) => r && now() > r.expires && now() <= r.expires + LIFE * DAY);
   function check(raw) {
     const c = readCode(raw, now());
     if (!c) return { ok: true, state: 'unknown', code: String(raw || '').slice(0, 14) };
-    const u = get('used', {})[c.id] || {}, today = london(now()).day, from = u.s ? london(u.s).day : 0;
+    const u = get('used', {})[c.id] || {};
     const base = { ok: true, kind: 'topping', dayOnly: true, now: now(), ...c, started: u.s || 0, receipt: !!u.r, used: u.t || 0, topping: u.k || '' };
     if (u.t) return { ...base, state: 'used' };
-    if (!u.s) return { ...base, state: c.age > LIFE ? 'expired' : 'new' };
-    base.expires = lastMoment(from + LIFE);
-    if (today > from + LIFE) return { ...base, state: 'expired' };
+    if (c.age > LIFE) return { ...base, state: 'expired' };
+    if (!u.s) return { ...base, state: c.age ? 'late' : 'new' };
     return { ...base, state: isOffPeak(london(now()).hour) ? 'valid' : 'peak' };
   }
   function keep(c, change) { // false if private browsing or full storage stopped the save
@@ -54,21 +52,20 @@ export function makePocket({ store, now = Date.now, random = Math.random }) {
     const saved = get('used', {})[c.id] || {}; return Object.keys(change).every((k) => saved[k] === change[k]);
   }
   const jobs = {
-    hello: () => ({ ok: true, solo: true, ticket: ticket(), targets: DEFAULT_TARGETS, board: [], legends: [], reward: reward(), older: older(), prize: null }),
+    hello: () => ({ ok: true, solo: true, ticket: ticket(), targets: DEFAULT_TARGETS, board: [], legends: [], reward: reward(), prize: null }),
     finish({ ticket: t, caught }) {
       const r = scoreRound(Number(String(t).split('.')[1]), caught); if (!r) return { ok: false, error: 'bad-round' };
       const tier = tierFor(r.score, DEFAULT_TARGETS); let fresh = false;
       const old = reward(), count = PRIZE[tier] || 0;
       if (count > (old ? old.count : 0)) {
-        if (!old && get('reward', null)) put('earlier', get('reward', null));
         const won = old ? old.won : now(), nonce = old ? old.nonce : Math.floor(random() * 2 ** 18), code = makeCode(won, nonce, count);
         put('reward', { kind: 'topping', code, count, nonce, won, expires: readCode(code, now()).expires, used: 0, topping: '' }); fresh = true;
       }
-      return { ok: true, solo: true, score: r.score, best: r.best, tier, targets: DEFAULT_TARGETS, fresh, upgraded: fresh && !!old, reward: reward(), older: older(), rank: null, board: [], ticket: ticket() };
+      return { ok: true, solo: true, score: r.score, best: r.best, tier, targets: DEFAULT_TARGETS, fresh, upgraded: fresh && !!old, reward: reward(), rank: null, board: [], ticket: ticket() };
     },
     check: ({ code }) => check(code),
-    start({ code, receipt }) { // a receipt for a drink they already have counts as the first drink
-      const c = check(code); if (c.state !== 'new') return c;
+    start({ code, receipt }) { // a receipt from the day they won counts as the first drink
+      const c = check(code); if (c.state !== 'new' && !(c.state === 'late' && receipt === true)) return c;
       if (!keep(c, receipt === true ? { s: now(), r: 1 } : { s: now() })) return { ok: false, error: 'not-saved' };
       return { ...check(code), state: 'started' };
     },
@@ -79,7 +76,7 @@ export function makePocket({ store, now = Date.now, random = Math.random }) {
       return { ...check(code), state: 'redeemed' };
     },
     log() {
-      const rows = Object.values(get('used', {})).map((u) => { const at = u.s || u.t, c = readCode(u.c, at); return { code: u.c, count: c.count, kind: 'topping', dayOnly: true, won: c.won, started: u.s || 0, receipt: !!u.r, expires: u.s ? lastMoment(london(u.s).day + LIFE) : c.expires, used: u.t || 0, topping: u.k || '', early: !!u.a }; }).sort((a, b) => (b.used || b.started) - (a.used || a.started));
+      const rows = Object.values(get('used', {})).map((u) => { const at = u.s || u.t, c = readCode(u.c, at); return { code: u.c, count: c.count, kind: 'topping', dayOnly: true, won: c.won, started: u.s || 0, receipt: !!u.r, expires: c.expires, used: u.t || 0, topping: u.k || '', early: !!u.a }; }).sort((a, b) => (b.used || b.started) - (a.used || a.started));
       return { ok: true, solo: true, rows, days: [], targets: DEFAULT_TARGETS, board: [], now: now() };
     },
   };

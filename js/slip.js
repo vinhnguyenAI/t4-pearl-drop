@@ -19,10 +19,9 @@ export function slip(reward, print = false) {
   box.append(el('p', 'code', reward.code), qr(new URL(`staff/#${reward.code}`, location.href.split(/[?#]/)[0]).href));
   if (free) box.append(el('p', '', `Top score of the week! Show this at the counter ${OFFPEAK}.`), el('p', 'when', `Use it by the end of ${day(reward.expires)}`));
   else {
-    const steps = el('ol', 'steps'), many = reward.count > 1;
-    steps.append(el('li', '', Date.now() > reward.expires ? 'You bought a drink and staff started your reward.' : `Buy a drink by ${day(reward.expires)} and show this at the counter to start your reward.`),
-      el('li', '', `Get your free topping${many ? 's' : ''} on your second drink, within 7 days, ${OFFPEAK}.${many ? ' More than 1 topping needs a large.' : ''}`));
-    box.append(steps);
+    const steps = el('ol', 'steps'), many = reward.count > 1, won = day(reward.won);
+    steps.append(el('li', '', won === day(Date.now()) ? 'Buy a drink today.' : `Buy a drink on ${won}, the day you won.`), el('li', '', 'Show this QR code at the counter.'), el('li', '', `Add ${toppings(reward.count || 1)} to your second drink.`));
+    box.append(steps, el('p', 'when', `Second drink by the end of ${day(reward.expires)}, ${OFFPEAK}.${many ? ' More than 1 topping needs a large.' : ''}`));
   }
   if (reward.used) box.append(el('p', 'stamp', `Used ${day(reward.used)}, ${clockTime(reward.used)}`));
   return box;

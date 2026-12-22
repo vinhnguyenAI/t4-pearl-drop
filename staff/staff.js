@@ -75,6 +75,10 @@ async function check(code) {
 function render(r, code) {
   if (r.state === 'used') { answer('used', 'Already used', [`${when(r.used)}${r.topping ? `. ${what(r.topping)}` : ''}`, 'This code has been redeemed, so nothing free this time.'], r.code).append(next()); return; }
   if (r.state === 'new') { first(r); return; }
+  if (r.state === 'late') {
+    const shown = el('button', `Receipt from ${date(r.won)} shown`, 'next'); shown.onclick = () => receipt(r);
+    answer('expired', 'Too late', [`They won on ${date(r.won)} and had to buy their first drink that day.`, `Say: "You can win a new one after ${date(r.expires)}."`], r.code).append(shown, next()); return;
+  }
   if (r.state === 'expired') { answer('expired', 'Expired', [`It ran out on ${date(r.expires)}.`], r.code).append(next()); return; }
   if (r.state === 'valid' || r.state === 'peak') { offer(r); return; }
   answer('unknown', 'Not a real code', ['Check the characters and try again.'], r.code || code).append(next('Try another code'));
@@ -93,12 +97,12 @@ function first(r) {
 }
 // The app can't tell receipts apart, so a marker pen stops one being shown twice with different codes.
 function receipt(r) {
-  const a = answer('first', 'Check the receipt', ['It must be a paper receipt for a drink they already had, not the one they are paying for now.', 'Write USED across it in marker.'], r.code), go = el('button', 'I wrote USED on it', 'do'), back = el('button', 'It already says USED', 'next');
+  const a = answer('first', 'Check the receipt', [`It must be a paper receipt from ${r.state === 'late' ? date(r.won) : 'earlier today'}, not for the drink they are paying for now.`, 'Write USED across it in marker.'], r.code), go = el('button', 'I wrote USED on it', 'do'), back = el('button', 'It already says USED', 'next');
   go.onclick = async () => {
     go.disabled = true; let d; try { d = await ask({ do: 'start', code: r.code, receipt: true }); } catch (e) { if (e.message !== 'signed-out') offline(r.code); return; }
     if (d.error === 'not-saved') notSaved(r.code); else check(r.code);
   };
-  back.onclick = () => first(r); a.append(go, back, next('Cancel'));
+  back.onclick = () => render(r, r.code); a.append(go, back, next('Cancel'));
 }
 const notSaved = (code) => answer('offline', 'Not saved', ['This phone is blocking storage. Turn off private browsing, then scan again.'], code).append(next());
 function offer(r) {
