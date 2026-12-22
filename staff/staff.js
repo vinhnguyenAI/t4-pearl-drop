@@ -88,8 +88,17 @@ function first(r) {
     navigator.vibrate?.(60); answer('redeemed', 'Reward started', [`Say: "You get ${toppings(d.count).replace(/^1 /, 'your ')} on your second drink${d.count > 1 ? ', if it’s a large' : ''}. Use ${d.count > 1 ? 'them' : 'it'} by ${date(d.expires)}."`], d.code).append(next());
   };
   const had = el('button', 'Already had one? Receipt shown', 'next');
-  had.onclick = async () => { let d; try { d = await ask({ do: 'start', code: r.code, receipt: true }); } catch (e) { if (e.message !== 'signed-out') offline(r.code); return; } if (d.error === 'not-saved') notSaved(r.code); else check(r.code); };
+  had.onclick = () => receipt(r);
   a.append(go, had, next('Cancel'));
+}
+// The app can't tell receipts apart, so a marker pen stops one being shown twice with different codes.
+function receipt(r) {
+  const a = answer('first', 'Check the receipt', ['It must be a paper receipt for a drink they already had, not the one they are paying for now.', 'Write USED across it in marker.'], r.code), go = el('button', 'I wrote USED on it', 'do'), back = el('button', 'It already says USED', 'next');
+  go.onclick = async () => {
+    go.disabled = true; let d; try { d = await ask({ do: 'start', code: r.code, receipt: true }); } catch (e) { if (e.message !== 'signed-out') offline(r.code); return; }
+    if (d.error === 'not-saved') notSaved(r.code); else check(r.code);
+  };
+  back.onclick = () => first(r); a.append(go, back, next('Cancel'));
 }
 const notSaved = (code) => answer('offline', 'Not saved', ['This phone is blocking storage. Turn off private browsing, then scan again.'], code).append(next());
 function offer(r) {
