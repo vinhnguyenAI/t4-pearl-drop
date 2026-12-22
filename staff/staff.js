@@ -1,6 +1,6 @@
 import { call } from '../js/api.js';
 import { API_URL } from '../js/config.js';
-import { TOPPINGS } from '../js/rules.js';
+import { TOPPINGS, toppings } from '../js/rules.js';
 const $ = (id) => document.getElementById(id);
 const KEY = 'pearl-drop-staff';
 const solo = !API_URL && !new URLSearchParams(location.search).get('api'); // no server: this phone keeps the list, so there is nothing to sign in to
@@ -11,7 +11,7 @@ const date = (t) => uk({ day: 'numeric', month: 'short' }).format(t);
 const time = (t) => uk({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(t);
 const when = (t) => `${date(t)}, ${time(t)}`;
 const el = (tag, text, cls) => { const n = document.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; };
-const what = (k) => (k === 'drink' ? 'Free drink' : TOPPINGS[k] || '');
+const what = (k) => { if (k === 'drink') return 'Free drink'; const n = {}; for (const x of String(k).split(',')) n[x] = (n[x] || 0) + 1; return Object.entries(n).map(([x, c]) => (TOPPINGS[x] ? `${TOPPINGS[x]}${c > 1 ? ` ×${c}` : ''}` : '')).filter(Boolean).join(', '); };
 const findCode = (s) => { if (solo) { const x = String(s).toUpperCase().match(/(?:^|[^A-Z0-9])(?:T4-?)?([A-Z0-9]{4})[- ]?([A-Z0-9]{4})\s*$/); return x ? `T4-${x[1]}-${x[2]}` : null; } const m = String(s).toUpperCase().match(/T4-?([A-Z0-9]{4})\s*$/) || String(s).toUpperCase().match(/^\s*([A-Z0-9]{4})\s*$/); return m ? `T4-${m[1]}` : null; };
 
 function show(id) {
@@ -72,23 +72,25 @@ async function check(code) {
   render(r, code);
 }
 function render(r, code) {
-  if (r.state === 'used') { answer('used', 'Already used', [`${when(r.used)}${r.topping ? `. ${what(r.topping)}` : ''}`, 'This code has been redeemed, so no free topping this time.'], r.code).append(next()); return; }
+  if (r.state === 'used') { answer('used', 'Already used', [`${when(r.used)}${r.topping ? `. ${what(r.topping)}` : ''}`, 'This code has been redeemed, so nothing free this time.'], r.code).append(next()); return; }
   if (r.state === 'expired') { answer('expired', 'Expired', [`It ran out on ${date(r.expires)}.`], r.code).append(next()); return; }
   if (r.state === 'valid' || r.state === 'peak') { offer(r); return; }
   answer('unknown', 'Not a real code', ['Check the characters and try again.'], r.code || code).append(next('Try another code'));
 }
 function offer(r) {
-  const peak = r.state === 'peak', drink = r.kind === 'drink', won = `Won ${r.dayOnly ? date(r.won) : when(r.won)}`;
-  const a = answer(r.state, peak ? 'Not at this time' : 'Valid', [peak ? 'Rewards work from 12 to 2pm and after 4pm.' : drink ? 'One free drink' : 'One free extra topping, with any drink they buy', won], r.code);
-  const verb = peak ? 'Redeem anyway' : 'Redeem', go = el('button', drink ? verb : 'Choose their topping', 'do'); let topping = null; go.disabled = !drink;
-  if (!drink) { const t = el('div', null, 'tops'); for (const [k, name] of Object.entries(TOPPINGS)) { const b = el('button'); b.type = 'button'; b.setAttribute('aria-pressed', 'false'); b.append(el('i', null, `it ${k}`), name); b.onclick = () => { topping = k; t.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); go.disabled = false; go.textContent = verb; }; t.append(b); } a.append(t); }
+  const max = r.count || 1, peak = r.state === 'peak', drink = r.kind === 'drink', won = `Won ${r.dayOnly ? date(r.won) : when(r.won)}`;
+  const a = answer(r.state, peak ? 'Not at this time' : drink ? 'Valid' : `Valid: ${max} topping${max > 1 ? 's' : ''}`, [peak ? `${drink ? 'Free drink' : toppings(max)}. Rewards work from 12 to 2pm and after 4pm.` : drink ? 'One free drink' : `${toppings(max)}, with any drink they buy`, won], r.code);
+  const verb = peak ? 'Redeem anyway' : 'Redeem', go = el('button', drink ? verb : max > 1 ? `Choose up to ${max}` : 'Choose their topping', 'do'); let picks = []; go.disabled = !drink;
+  if (!drink) { const t = el('div', null, 'tops'); for (const [k, name] of Object.entries(TOPPINGS)) { const b = el('button'); b.type = 'button'; b.setAttribute('aria-pressed', 'false'); b.dataset.k = k; b.append(el('i', null, `it ${k}`), el('span', name)); b.onclick = () => { if (picks.length < max) picks.push(k); else if (max === 1) picks = [k]; else if (picks.includes(k)) picks.splice(picks.lastIndexOf(k), 1); paint(); }; t.append(b); }
+    const paint = () => { for (const b of t.children) { const c = picks.filter((k) => k === b.dataset.k).length; b.setAttribute('aria-pressed', String(c > 0)); b.lastChild.textContent = `${TOPPINGS[b.dataset.k]}${c > 1 ? ` ×${c}` : ''}`; } go.disabled = !picks.length; go.textContent = !picks.length ? `Choose up to ${max}` : max === 1 ? verb : `${verb} ${picks.length} of ${max}`; };
+    a.append(t); }
   go.onclick = async () => {
     go.disabled = true; go.textContent = 'Redeeming';
-    let d; try { d = await ask({ do: 'redeem', code: r.code, topping, anyway: peak }); } catch (e) { if (e.message !== 'signed-out') offline(r.code); return; }
+    let d; try { d = await ask({ do: 'redeem', code: r.code, toppings: picks, anyway: peak }); } catch (e) { if (e.message !== 'signed-out') offline(r.code); return; }
     if (d.error === 'not-saved') { answer('offline', 'Not saved', ['This phone is blocking storage. Turn off private browsing, then scan again.'], r.code).append(next()); return; }
     if (d.state !== 'redeemed') { render(d, r.code); return; }
     navigator.vibrate?.([40, 40, 90]);
-    answer('redeemed', 'Redeemed', [drink ? 'Give them one free drink.' : `Add ${what(topping).toLowerCase()} to their drink, free.`, `${when(d.used)}. This code can't be used again.`], d.code).append(next());
+    answer('redeemed', 'Redeemed', [drink ? 'Give them one free drink.' : `Add free: ${what(d.topping).toLowerCase()}.`, `${when(d.used)}. This code can't be used again.`], d.code).append(next());
   };
   a.append(go, next('Cancel'));
 }
@@ -101,7 +103,7 @@ async function results() {
   latest = r;
   const since = r.now - 7 * 864e5, recent = r.days.filter((d) => Date.parse(`${d.day}T23:59:59Z`) > since), sum = (f) => recent.reduce((s, d) => s + (d[f] || 0), 0), plays = sum('plays');
   const share = (f) => (plays ? `${sum(f)} (${Math.round((sum(f) / plays) * 100)}%)` : '0');
-  const used = r.rows.filter((x) => x.used > since), by = {}; for (const x of used) by[x.topping] = (by[x.topping] || 0) + 1;
+  const used = r.rows.filter((x) => x.used > since), by = {}; for (const x of used) for (const k of x.topping.split(',')) by[k] = (by[k] || 0) + 1;
   const early = used.filter((x) => Number(uk({ hour: '2-digit', hourCycle: 'h23' }).format(x.used)) < 14).length;
   const pairs = [...(solo ? [] : [['Rounds played', plays], ['Reached Medium', share('medium')], ['Reached Hard', share('hard')], ['Reached Legendary', share('legendary')], ['Codes won', sum('codes')]]), ['Came back and redeemed', used.length], ['Redeemed before 2pm', early], ['Redeemed after 2pm', used.length - early], ...Object.entries(by).map(([k, v]) => [`${what(k)} given`, v])];
   $('sums').replaceChildren(...pairs.flatMap(([k, v]) => [el('dt', k), el('dd', String(v))]));

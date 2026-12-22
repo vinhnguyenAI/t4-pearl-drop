@@ -1,6 +1,6 @@
 // The printed cup label that carries a reward.
 import qrcode from '../vendor/qrcode.mjs';
-import { TOPPINGS, OFFPEAK, isOffPeak } from './rules.js';
+import { TOPPINGS, OFFPEAK, isOffPeak, toppings } from './rules.js';
 const uk = (o) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', ...o });
 export const day = (t) => uk({ weekday: 'short', day: 'numeric', month: 'short' }).format(t);
 export const clockTime = (t) => uk({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(t);
@@ -15,10 +15,10 @@ export function qr(text) {
 }
 export function slip(reward, print = false) {
   const free = reward.kind === 'drink', box = el('div', `label slip${print ? ' print' : ''}${reward.used ? ' used' : ''}`);
-  box.append(el('h3', '', free ? 'One free drink' : 'One free extra topping'));
+  box.append(el('h3', '', free ? 'One free drink' : toppings(reward.count || 1)));
   if (!free) { const t = el('div', 'tops'); for (const k of Object.keys(TOPPINGS)) { const i = el('i', `it ${k}`); i.title = TOPPINGS[k]; t.append(i); } box.append(t); }
   box.append(el('p', 'code', reward.code), qr(new URL(`staff/#${reward.code}`, location.href.split(/[?#]/)[0]).href));
-  box.append(el('p', '', free ? `Top score of the week! Show this at the counter ${OFFPEAK}.` : `Add it to any drink you buy ${OFFPEAK}. Show this at the counter.`));
+  box.append(el('p', '', free ? `Top score of the week! Show this at the counter ${OFFPEAK}.` : reward.count > 1 ? `Choose any ${reward.count} and add them to drinks you buy ${OFFPEAK}, all in one order. Show this at the counter.` : `Add it to any drink you buy ${OFFPEAK}. Show this at the counter.`));
   const now = isOffPeak(londonHour());
   box.append(el('p', `when${now && !reward.used ? ' ok' : ''}`, `Use it by the end of ${day(reward.expires)}`));
   if (reward.used) box.append(el('p', 'stamp', `Used ${day(reward.used)}, ${clockTime(reward.used)}`));

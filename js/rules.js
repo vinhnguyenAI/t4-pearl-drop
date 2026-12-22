@@ -7,6 +7,10 @@ export const CUP_HALF = 0.135;    // half the cup mouth, as a share of the play 
 
 export const DEFAULT_TARGETS = { medium: 650, hard: 1200, legendary: 1600 };
 
+export const PRIZE = { medium: 1, hard: 2, legendary: 3 }; // free toppings for each level
+export const toppings = (n) => `${n} free topping${n === 1 ? '' : 's'}`;
+export const goodPicks = (list, n) => Array.isArray(list) && list.length >= 1 && list.length <= n && list.every((k) => Object.hasOwn(TOPPINGS, k));
+
 export const GOOD = { pearl: 10, topping: 15, gold: 50 };
 export const WRONG = -20;
 export const STEPS = [[30, 4], [18, 3], [8, 2]]; // catches in a row -> multiplier
